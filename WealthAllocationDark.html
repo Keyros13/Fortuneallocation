@@ -1,0 +1,320 @@
+import React, { useState, useMemo } from 'react';
+import { 
+  PieChart, 
+  Pie, 
+  Cell, 
+  ResponsiveContainer, 
+  Tooltip, 
+  Legend 
+} from 'recharts';
+import { 
+  Wallet, 
+  Home, 
+  Heart, 
+  AlertTriangle, 
+  Plane, 
+  GraduationCap, 
+  HelpCircle, 
+  TrendingUp, 
+  DollarSign, 
+  Building,
+  Settings,
+  AlertCircle
+} from 'lucide-react';
+
+// Données initiales basées sur la demande
+const initialCategories = [
+  { id: 'besoins', name: 'Besoins mensuels', percent: 10, color: '#3b82f6', icon: 'Home' },
+  { id: 'sante', name: 'Santé & Petit plaisir', percent: 5, color: '#ec4899', icon: 'Heart' },
+  { id: 'urgence', name: "Fonds d'urgence", percent: 5, color: '#f59e0b', icon: 'AlertTriangle' },
+  { id: 'vacances', name: 'Budget vacances', percent: 10, color: '#10b981', icon: 'Plane' },
+  { id: 'epargne', name: 'Épargne enfant', percent: 2.5, color: '#8b5cf6', icon: 'GraduationCap' },
+  { id: 'divers', name: 'Divers / Imprévus', percent: 2.5, color: '#64748b', icon: 'HelpCircle' },
+  { id: 'propfirm', name: 'Scale up Prop Firm', percent: 21, color: '#0ea5e9', icon: 'TrendingUp' },
+  { id: 'capital', name: 'Capital réel', percent: 21, color: '#14b8a6', icon: 'DollarSign' },
+  { id: 'invest', name: 'Invest. physique & Maison', percent: 21, color: '#f43f5e', icon: 'Building' },
+];
+
+// Fonction d'aide pour le formatage monétaire
+const formatCurrency = (value) => {
+  return new Intl.NumberFormat('fr-FR', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(value);
+};
+
+// Mappage des icônes
+const IconMap = {
+  Home, Heart, AlertTriangle, Plane, GraduationCap, HelpCircle, TrendingUp, DollarSign, Building
+};
+
+export default function App() {
+  const [income, setIncome] = useState(4000);
+  const [categories, setCategories] = useState(initialCategories);
+  
+  // États pour les sous-catégories spécifiques modifiables
+  const [foodExpense, setFoodExpense] = useState(295);
+  const [healthRatio, setHealthRatio] = useState(25); // 25% de l'enveloppe Santé & Plaisir
+
+  // Gérer la modification d'un pourcentage global
+  const handlePercentChange = (id, newPercent) => {
+    // Autoriser un champ vide temporairement pour faciliter la saisie
+    const val = newPercent === '' ? '' : Math.max(0, parseFloat(newPercent) || 0);
+    setCategories(categories.map(cat => 
+      cat.id === id ? { ...cat, percent: val } : cat
+    ));
+  };
+
+  // Calculs globaux (en considérant les champs vides comme 0 pour le calcul)
+  const totalPercent = useMemo(() => 
+    categories.reduce((acc, cat) => acc + (Number(cat.percent) || 0), 0)
+  , [categories]);
+
+  const unallocatedPercent = Math.max(0, 100 - totalPercent);
+  const overAllocated = totalPercent > 100;
+
+  // Préparation des données pour le graphique
+  const chartData = useMemo(() => {
+    const data = categories.map(cat => ({
+      name: cat.name,
+      value: (income * (Number(cat.percent) || 0)) / 100,
+      percent: Number(cat.percent) || 0,
+      color: cat.color
+    })).filter(cat => cat.value > 0);
+
+    // Ajouter la part non allouée si le total est < 100%
+    if (unallocatedPercent > 0 && !overAllocated) {
+      data.push({
+        name: 'Non alloué',
+        value: (income * unallocatedPercent) / 100,
+        percent: unallocatedPercent,
+        color: '#334155' // Gris foncé pour le dark theme
+      });
+    }
+
+    return data;
+  }, [categories, income, unallocatedPercent, overAllocated]);
+
+  return (
+    <div className="min-h-screen bg-slate-950 p-4 md:p-8 font-sans text-slate-300">
+      
+      {/* En-tête */}
+      <header className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center bg-slate-900 p-6 rounded-2xl shadow-lg border border-slate-800">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-white flex items-center gap-3">
+            <Wallet className="w-8 h-8 text-blue-500" />
+            Dashboard de Fortune
+          </h1>
+          <p className="text-slate-400 mt-1">Gérez et simulez votre allocation financière mensuelle</p>
+        </div>
+        
+        <div className="mt-4 md:mt-0 bg-slate-950 p-4 rounded-xl border border-slate-800 flex items-center gap-4 shadow-inner">
+          <label className="font-semibold text-slate-300">Revenu Cible :</label>
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">$</span>
+            <input 
+              type="number" 
+              value={income}
+              onChange={(e) => setIncome(Number(e.target.value))}
+              className="pl-8 pr-4 py-2 rounded-lg bg-slate-900 border-slate-700 border focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none w-36 font-bold text-lg text-white transition-colors"
+            />
+          </div>
+        </div>
+      </header>
+
+      {/* Avertissement Dépassement */}
+      {overAllocated && (
+        <div className="mb-6 bg-red-950 border border-red-900 text-red-400 px-4 py-3 rounded-xl flex items-center gap-3 shadow-sm">
+          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+          <p><strong>Attention :</strong> Le total de vos allocations dépasse 100% ({totalPercent.toFixed(2)}%). Veuillez ajuster vos pourcentages.</p>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        {/* Colonne de Gauche : Graphique et Résumé */}
+        <div className="lg:col-span-1 space-y-8">
+          
+          {/* Carte Graphique */}
+          <div className="bg-slate-900 p-6 rounded-2xl shadow-lg border border-slate-800 flex flex-col items-center relative z-10">
+            <h2 className="text-lg font-bold w-full text-left mb-4 text-white">Répartition Globale</h2>
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={chartData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={80}
+                    paddingAngle={2}
+                    dataKey="value"
+                    stroke="none"
+                  >
+                    {chartData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip 
+                    formatter={(value, name, props) => [formatCurrency(value), `${name} (${props.payload.percent}%)`]}
+                    contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', color: '#f8fafc', borderRadius: '0.75rem' }}
+                    itemStyle={{ color: '#e2e8f0' }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            
+            <div className="w-full mt-4 space-y-3">
+              <div className="flex justify-between items-center bg-blue-900/30 border border-blue-800/50 p-3 rounded-lg text-blue-300">
+                <span className="font-medium">Total Alloué</span>
+                <span className="font-bold text-lg">{totalPercent.toFixed(2)}%</span>
+              </div>
+              {!overAllocated && unallocatedPercent > 0 && (
+                <div className="flex justify-between items-center bg-slate-800 border border-slate-700 p-3 rounded-lg text-slate-300">
+                  <span className="font-medium">Non Alloué (Marge)</span>
+                  <span className="font-bold text-lg">{unallocatedPercent.toFixed(2)}%</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Panneau de configuration rapide */}
+          <div className="bg-slate-900 p-6 rounded-2xl shadow-lg border border-slate-800">
+            <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
+              <Settings className="w-5 h-5 text-slate-400" />
+              Ajustement Rapide (%)
+            </h2>
+            <div className="space-y-5 max-h-[22rem] overflow-y-auto pr-3 custom-scrollbar">
+              {categories.map((cat) => (
+                <div key={cat.id} className="flex flex-col gap-2">
+                  <div className="flex justify-between text-sm items-center">
+                    <span className="text-slate-300 truncate mr-2" title={cat.name}>{cat.name}</span>
+                    <div className="flex items-center gap-1">
+                      <input 
+                        type="number" 
+                        value={cat.percent} 
+                        onChange={(e) => handlePercentChange(cat.id, e.target.value)}
+                        className="w-16 bg-slate-950 border border-slate-700 rounded p-1 text-white text-right font-semibold focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-colors"
+                        step="0.1"
+                        min="0"
+                      />
+                      <span className="text-slate-500">%</span>
+                    </div>
+                  </div>
+                  <input 
+                    type="range" 
+                    min="0" 
+                    max="100" 
+                    step="0.1"
+                    value={cat.percent || 0}
+                    onChange={(e) => handlePercentChange(cat.id, e.target.value)}
+                    className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+                    style={{ accentColor: cat.color }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Colonne de Droite : Cartes Détaillées */}
+        <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+          {categories.map((cat) => {
+            const Icon = IconMap[cat.icon];
+            const percentNum = Number(cat.percent) || 0;
+            const amount = (income * percentNum) / 100;
+            
+            return (
+              <div key={cat.id} className="bg-slate-900 p-5 rounded-2xl shadow-lg border border-slate-800 hover:border-slate-700 transition-colors relative overflow-hidden group">
+                {/* Ligne de couleur en haut */}
+                <div className="absolute top-0 left-0 w-full h-1" style={{ backgroundColor: cat.color }}></div>
+                
+                <div className="flex justify-between items-start mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-opacity-20" style={{ backgroundColor: `${cat.color}20`, color: cat.color }}>
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <h3 className="font-bold text-white">{cat.name}</h3>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-lg font-black text-white">{formatCurrency(amount)}</div>
+                    <div className="text-xs font-semibold px-2 py-1 rounded-full inline-block mt-1 border" style={{ backgroundColor: `${cat.color}15`, color: cat.color, borderColor: `${cat.color}30` }}>
+                      {percentNum}%
+                    </div>
+                  </div>
+                </div>
+
+                {/* Détails spécifiques selon la catégorie avec champs éditables */}
+                <div className="mt-4 pt-4 border-t border-slate-800 text-sm text-slate-400">
+                  
+                  {/* Logique personnalisée pour "Besoins mensuels" */}
+                  {cat.id === 'besoins' && (
+                    <ul className="space-y-2.5">
+                      <li className="flex justify-between items-center">
+                        <span className="text-slate-300">Nourriture (Fixe)</span>
+                        <div className="flex items-center gap-1">
+                          <span className="text-slate-500">$</span>
+                          <input 
+                            type="number"
+                            value={foodExpense}
+                            onChange={(e) => setFoodExpense(Number(e.target.value))}
+                            className="w-20 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-right text-white font-medium focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-colors"
+                          />
+                        </div>
+                      </li>
+                      <li className="flex justify-between items-center">
+                        <span className="text-slate-500">Internet, Ecolage, Divers</span>
+                        <span className="font-medium text-slate-300">{formatCurrency(Math.max(0, amount - foodExpense))}</span>
+                      </li>
+                    </ul>
+                  )}
+
+                  {/* Logique personnalisée pour "Santé & Plaisir" */}
+                  {cat.id === 'sante' && (
+                    <ul className="space-y-2.5">
+                      <li className="flex justify-between items-center">
+                        <span className="text-slate-300 flex items-center gap-2">
+                          Santé
+                          <div className="flex items-center">
+                            <input 
+                              type="number"
+                              value={healthRatio}
+                              onChange={(e) => setHealthRatio(Math.min(100, Math.max(0, Number(e.target.value))))}
+                              className="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-center text-white text-xs font-medium focus:border-pink-500 focus:ring-1 focus:ring-pink-500 outline-none transition-colors"
+                            />
+                            <span className="text-slate-500 text-xs ml-1">%</span>
+                          </div>
+                        </span>
+                        <span className="font-medium text-slate-300">{formatCurrency(amount * (healthRatio / 100))}</span>
+                      </li>
+                      <li className="flex justify-between items-center">
+                        <span className="text-slate-500">Petit plaisir ({100 - healthRatio}%)</span>
+                        <span className="font-medium text-slate-300">{formatCurrency(amount * ((100 - healthRatio) / 100))}</span>
+                      </li>
+                    </ul>
+                  )}
+
+                  {/* Descriptions génériques pour les autres */}
+                  {cat.id !== 'besoins' && cat.id !== 'sante' && (
+                    <p className="text-slate-500 italic mt-1">
+                      {cat.id === 'urgence' && "À économiser sur un compte sécurisé."}
+                      {cat.id === 'vacances' && "Provision pour les voyages."}
+                      {cat.id === 'epargne' && "Fonds bloqué pour les études."}
+                      {cat.id === 'divers' && "Marge de manœuvre pour l'inattendu."}
+                      {cat.id === 'propfirm' && "Capital alloué aux challenges Prop Firm."}
+                      {cat.id === 'capital' && "Fonds de roulement pour investissement direct."}
+                      {cat.id === 'invest' && "Acquisitions physiques et projet habitat."}
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+      </div>
+    </div>
+  );
+}
